@@ -1,0 +1,20 @@
+[
+  {
+    "guid": "e6dfa5b2-7f01-46fd-9ac7-cfdbb3853eb6",
+    "name": "Sauvegarde Nextcloud",
+    "description": "Envoi hebdomadaire des sauvegardes ZIP de Jellyfin vers un dossier Nextcloud vérifié par son identifiant.",
+    "overview": "Sauvegardes hebdomadaires via WebDAV.",
+    "owner": "Turiko313",
+    "category": "General",
+    "versions": [
+      {
+        "version": "1.0.0.0",
+        "changelog": "Première version. Connexion Nextcloud, transfert par blocs et vérification SHA-256.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Turiko313/jellyfin-plugin-nextcloud-backup/releases/download/v1.0.0/NextcloudBackup-1.0.0.zip",
+        "checksum": "d22888e9bc96e9e9a1de434f4cecbe84",
+        "timestamp": "2026-12-13T21:00:00Z"
+      }
+    ]
+  }
+]

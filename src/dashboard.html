@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr"><head><title>Sauvegarde Nextcloud</title></head><body>
+<div id="ncBackup" data-role="page" class="page type-interior pluginConfigurationPage">
+<style>
+#ncBackup .wrap{margin:auto;max-width:48rem;padding:1.5em 1em 6em;line-height:1.55}
+#ncBackup section{border:1px solid #8794ab66;border-radius:1em;padding:1.3em;margin:1.2em 0;background:#8794ab0c}
+#ncBackup h1{font-size:1.8em}#ncBackup h2{font-size:1.2em;margin:0 0 .4em}
+#ncBackup input,#ncBackup button,#ncBackup a{font:inherit;border:1px solid #8e9db877;border-radius:.5em;padding:.6em .9em;background:#1a2938;color:white}
+#ncBackup input{width:100%;box-sizing:border-box;margin:.35em 0 1em}
+#ncBackup button,#ncBackup a{cursor:pointer;margin:.35em .3em .35em 0}
+#ncBackup .go{background:#09695e}#ncBackup button:disabled{opacity:.5;cursor:wait}
+#ncBackup #ncMessage{border-left:.25em solid #32b9a2;padding:.65em 1em;background:#328ab518}
+#ncBackup [hidden]{display:none!important}#ncBackup small{opacity:.85}
+</style>
+<div class="wrap">
+<h1>Sauvegarde Nextcloud</h1>
+<p id="ncMessage" role="status" aria-live="polite">Lecture de la configuration…</p>
+<section><h2 id="ncState">Connexion</h2>
+<p id="ncDate"></p>
+<p>La tâche « Sauvegarder Jellyfin vers Nextcloud » crée un ZIP chaque dimanche à 4 h par défaut. Modifiez son horaire dans <b>Tâches planifiées</b>.</p>
+<p>Base et configuration incluses. Métadonnées facultatives, sous-titres et Trickplay exclus. Les ZIP ne sont pas chiffrés. Aucune suppression automatique.</p>
+<button hidden id="ncLatest" class="go">Vérifier ou envoyer le dernier ZIP</button>
+<button hidden id="ncDisconnect">Déconnecter</button>
+</section>
+<section><h2>Destination WebDAV</h2>
+<p>L’identifiant du dossier est vérifié avant chaque envoi. Utilisez un compte dédié si possible.</p>
+<form id="ncForm" autocomplete="off">
+<label>Serveur Nextcloud HTTPS<input id="ncServer" type="url" required placeholder="https://cloud.example.org"></label>
+<label>Identifiant du compte<input id="ncAccount" required></label>
+<label>Chemin du dossier depuis la racine des fichiers<input id="ncFolder" required placeholder="/Sauvegardes/Jellyfin"></label>
+<label>Numéro du dossier dans le lien /f/…<input id="ncId" type="number" min="1" required></label>
+<button class="go" type="submit" id="ncStart">Préparer la connexion</button>
+</form>
+<a id="ncLogin" hidden class="go" target="_blank" rel="noopener noreferrer">Autoriser dans Nextcloud</a>
+<p><small>La connexion utilise un mot de passe d’application conservé sur le serveur Jellyfin. Révoquez les accès inutilisés dans les paramètres de sécurité Nextcloud.</small></p>
+</section></div>
+<script>
+(function(){
+ const page=document.querySelector('#ncBackup'), el=id=>page.querySelector('#nc'+id);
+ let timer;
+ function api(path='',data={}){
+   const o={url:ApiClient.getUrl('NextcloudBackup'+path),type:path?'POST':'GET',dataType:'json'};
+   if(path){o.contentType='application/json';o.data=JSON.stringify(data);o.timeout=3600000;}
+   return ApiClient.ajax(o);
+ }
+ const say=text=>el('Message').textContent=text;
+ async function refresh(){
+   try{
+     const s=await api();
+     el('State').textContent=s.Connected?'Dossier vérifié':'Non connecté';
+     el('Date').textContent=s.Verified?'Dernière vérification SHA-256 le '+new Date(s.Verified).toLocaleString('fr-FR'):'Aucun transfert vérifié.';
+     el('Latest').hidden=el('Disconnect').hidden=!s.Connected;
+     say(s.Connected?'Connexion enregistrée.':'Renseignez le dossier de destination.');
+   }catch{say('Lecture impossible. Vérifiez vos droits.');}
+ }
+ async function poll(){
+   try{
+     const s=await api('/Poll');
+     if(s.Waiting){timer=setTimeout(poll,3000);return;}
+     await refresh();
+   }catch{say('Autorisation expirée ou dossier non vérifié. Contrôlez le compte, le chemin et le numéro du dossier.');}
+   el('Login').hidden=true;el('Login').removeAttribute('href');el('Start').disabled=false;
+ }
+ el('Form').onsubmit=async e=>{
+   e.preventDefault();el('Start').disabled=true;
+   try{
+     const server=new URL(el('Server').value.trim());
+     const s=await api('/Connect',{Server:server.href,Account:el('Account').value.trim(),Folder:el('Folder').value,FolderId:Number(el('Id').value)});
+     if(server.protocol!=='https:'||new URL(s.Login).origin!==server.origin)throw Error();
+     el('Login').href=s.Login;el('Login').hidden=false;
+     say('Autorisez l’accès dans Nextcloud et gardez cette page ouverte.');
+     timer=setTimeout(poll,3000);
+   }catch{say('Connexion impossible. Vérifiez le serveur HTTPS et les champs.');el('Start').disabled=false;}
+ };
+ el('Latest').onclick=async()=>{
+   el('Latest').disabled=true;say('Vérification en cours…');
+   try{await api('/Latest');await refresh();say('Copie distante vérifiée par SHA-256.');}
+   catch{say('Vérification impossible. Vérifiez le dernier ZIP local et les droits du dossier.');}
+   finally{el('Latest').disabled=false;}
+ };
+ el('Disconnect').onclick=async()=>{
+   if(!confirm('Retirer les accès locaux et arrêter les envois ? Les archives seront conservées.'))return;
+   try{await api('/Disconnect');await refresh();say('Accès retiré. Révoquez aussi le mot de passe d’application dans Nextcloud.');}
+   catch{say('Déconnexion impossible, vérifiez les tâches en cours.');}
+ };
+ page.addEventListener('pageshow',refresh);
+ page.addEventListener('pagehide',()=>{clearTimeout(timer);el('Login').hidden=true;el('Login').removeAttribute('href');el('Start').disabled=false;});
+})();
+</script>
+</div></body></html>

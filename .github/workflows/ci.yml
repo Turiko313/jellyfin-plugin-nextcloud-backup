@@ -1,0 +1,25 @@
+name: Test du transfert
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build src -c Release
+      - name: Jellyfin avec serveur HTTPS fictif
+        run: |
+          mkdir -p lab/config/plugins/nc lab/certs
+          cp meta.json src/bin/Release/net10.0/Jellyfin.Plugin.NextcloudBackup.dll lab/config/plugins/nc/
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=cloudtest' -addext "subjectAltName=DNS:cloudtest" -keyout lab/certs/test.key -out lab/certs/test.crt
+          docker network create --internal jf-nc-check
+          docker run -d --name cloudtest --network jf-nc-check -v "$PWD/tests:/tests:ro" -v "$PWD/lab/certs:/certs:ro" python:3.14-slim python -B /tests/mock.py
+          docker run -d --name jf-nc-test --network jf-nc-check -e SSL_CERT_FILE=/cert.crt -v "$PWD/lab/certs/test.crt:/cert.crt:ro" -v "$PWD/lab/config:/config" --tmpfs /cache jellyfin/jellyfin:12.4
+          docker run --rm --network jf-nc-check -v "$PWD/tests:/tests:ro" python:3.14-slim python -B /tests/fixture.py
