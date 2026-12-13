@@ -18,7 +18,13 @@
 <section><h2 id="ncState">Connexion</h2>
 <p id="ncDate"></p>
 <p>La tâche « Sauvegarder Jellyfin vers Nextcloud » crée un ZIP chaque dimanche à 4 h par défaut. Modifiez son horaire dans <b>Tâches planifiées</b>.</p>
-<p>Base et configuration incluses. Métadonnées facultatives, sous-titres et Trickplay exclus. Les ZIP ne sont pas chiffrés. Aucune suppression automatique.</p>
+<p>Base et configuration incluses. Métadonnées facultatives, sous-titres et Trickplay exclus. Les ZIP ne sont pas chiffrés. Toutes les sauvegardes locales sont conservées.</p>
+<div id="ncHistory" hidden>
+<h2>Historique sur Nextcloud</h2>
+<p id="ncLimit"></p>
+<p>Après vérification du ZIP, les anciennes archives Jellyfin du dossier sont supprimées si la limite est active. Les sauvegardes manuelles sont incluses. Le classement utilise la date du nom de fichier.</p>
+<button type="button" id="ncRetention"></button>
+</div>
 <button hidden id="ncLatest" class="go">Vérifier ou envoyer le dernier ZIP</button>
 <button hidden id="ncDisconnect">Déconnecter</button>
 </section>
@@ -49,7 +55,15 @@
      const s=await api();
      el('State').textContent=s.Connected?'Dossier vérifié':'Non connecté';
      el('Date').textContent=s.Verified?'Dernière vérification SHA-256 le '+new Date(s.Verified).toLocaleString('fr-FR'):'Aucun transfert vérifié.';
-     el('Latest').hidden=el('Disconnect').hidden=!s.Connected;
+     el('History').hidden=el('Latest').hidden=el('Disconnect').hidden=!s.Connected;
+     el('Limit').textContent=s.KeepThree?'Limite active · 3 derniers ZIP sur Nextcloud':'Conservation illimitée sur Nextcloud';
+     el('Retention').textContent=s.KeepThree?'Désactiver la limite':'Conserver les 3 derniers ZIP sur Nextcloud';
+     el('Retention').onclick=async()=>{
+       el('Retention').disabled=true;
+       try{await api('/Retention',!s.KeepThree);await refresh();}
+       catch{say('Modification impossible. Vérifiez le dossier ou la tâche en cours.');}
+       finally{el('Retention').disabled=false;}
+     };
      say(s.Connected?'Connexion enregistrée.':'Renseignez le dossier de destination.');
    }catch{say('Lecture impossible. Vérifiez vos droits.');}
  }
@@ -57,7 +71,7 @@
    try{
      const s=await api('/Poll');
      if(s.Waiting){timer=setTimeout(poll,3000);return;}
-     await refresh();
+     el('Form').reset();await refresh();
    }catch{say('Autorisation expirée ou dossier non vérifié. Contrôlez le compte, le chemin et le numéro du dossier.');}
    el('Login').hidden=true;el('Login').removeAttribute('href');el('Start').disabled=false;
  }

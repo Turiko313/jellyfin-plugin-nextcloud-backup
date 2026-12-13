@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Option pour conserver les trois dernières sauvegardes Jellyfin sur Nextcloud après vérification. Aucun effacement local.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Turiko313/jellyfin-plugin-nextcloud-backup/releases/download/v1.1.0/NextcloudBackup-1.1.0.zip",
+        "checksum": "23d11fc5c97b66e043ae150b9672d18a",
+        "timestamp": "2026-12-13T22:04:54Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "Première version. Connexion Nextcloud, transfert par blocs et vérification SHA-256.",
         "targetAbi": "12.4.0.0",

@@ -6,13 +6,13 @@
   "overview": "Sauvegardes hebdomadaires via WebDAV.",
   "owner": "Turiko313",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-13T21:00:00Z",
-  "version": "1.0.0.0",
+  "timestamp": "2026-12-13T22:04:54Z",
+  "version": "1.1.0.0",
   "status": "Active",
   "autoUpdate": true,
   "imagePath": "",
   "assemblies": [
     "Jellyfin.Plugin.NextcloudBackup.dll"
   ],
-  "changelog": "Première version. Connexion Nextcloud, transfert par blocs et vérification SHA-256."
+  "changelog": "Option pour conserver les trois dernières sauvegardes Jellyfin sur Nextcloud après vérification. Aucun effacement local."
 }

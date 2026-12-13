@@ -22,4 +22,4 @@ jobs:
           docker network create --internal jf-nc-check
           docker run -d --name cloudtest --network jf-nc-check -v "$PWD/tests:/tests:ro" -v "$PWD/lab/certs:/certs:ro" python:3.14-slim python -B /tests/mock.py
           docker run -d --name jf-nc-test --network jf-nc-check -e SSL_CERT_FILE=/cert.crt -v "$PWD/lab/certs/test.crt:/cert.crt:ro" -v "$PWD/lab/config:/config" --tmpfs /cache jellyfin/jellyfin:12.4
-          docker run --rm --network jf-nc-check -v "$PWD/tests:/tests:ro" python:3.14-slim python -B /tests/fixture.py
+          docker run --rm -v "$PWD/lab/certs/test.crt:/cert.crt:ro" --network jf-nc-check -v "$PWD/tests:/tests:ro" python:3.14-slim python -B /tests/fixture.py

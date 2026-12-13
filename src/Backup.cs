@@ -51,7 +51,8 @@ internal static class Store
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
             timeout.CancelAfter(TimeSpan.FromHours(4));
             var ct = timeout.Token;
-            var client = new Dav(Read(p), Http);
+            var auth = Read(p);
+            var client = new Dav(auth, Http);
             await client.Check(ct);
             stage = "Création du ZIP";
             progress.Report(5);
@@ -72,6 +73,13 @@ internal static class Store
             progress.Report(25);
             stage = "Transfert ou comparaison SHA-256";
             await client.Transfer(path, progress, ct);
+            if (auth.KeepThree)
+            {
+                stage = "Conservation des trois derniers ZIP Nextcloud";
+                progress.Report(95);
+                await client.Prune(name, Vault(p), ct);
+            }
+            progress.Report(100);
             File.WriteAllText(Path.Combine(Vault(p), "verified"), DateTimeOffset.UtcNow.ToString("O"));
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
@@ -119,8 +127,29 @@ public sealed class CloudController(IApplicationPaths paths, IBackupService serv
     public IActionResult Status()
     {
         var stamp = Path.Combine(Store.Vault(paths), "verified");
-        return Ok(new { Connected = System.IO.File.Exists(Store.FileName(paths)),
+        var connected = System.IO.File.Exists(Store.FileName(paths));
+        return Ok(new { Connected = connected, KeepThree = connected && Store.Read(paths).KeepThree,
             Verified = System.IO.File.Exists(stamp) ? System.IO.File.ReadAllText(stamp) : "" });
+    }
+
+    [HttpPost("Retention")]
+    public async Task<IActionResult> Retention([FromBody] bool keepThree)
+    {
+        if (!await Store.Gate.WaitAsync(0)) return Conflict();
+        try
+        {
+            var auth = Store.Read(paths);
+            if (keepThree)
+            {
+                var client = new Dav(auth, Store.Http);
+                await client.Check(HttpContext.RequestAborted);
+                await client.Inventory(HttpContext.RequestAborted);
+            }
+            Store.Save(paths, auth with { KeepThree = keepThree });
+            return Ok(new { KeepThree = keepThree });
+        }
+        catch { return BadRequest(); }
+        finally { Store.Gate.Release(); }
     }
 
     [HttpPost("Connect")]

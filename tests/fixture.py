@@ -57,6 +57,21 @@ for _ in range(90):
 assert result['LastExecutionResult']['Status']=='Completed',result['LastExecutionResult']['Status']
 assert req(route)['Verified']
 assert req(route+'/Latest',{})['Verified']
+import ssl
+def inventory():
+    with urlopen('https://cloudtest/check',context=ssl.create_default_context(cafile='/cert.crt')) as r:
+        return json.load(r)['remaining']
+assert len(inventory())==7
+assert not req(route)['KeepThree']
+assert req(route+'/Retention',True)['KeepThree']
+assert req(route)['KeepThree']
+assert len(inventory())==7
+assert req(route+'/Latest',{})['Verified']
+names=inventory()
+assert len(names)==5 and 'unrelated.zip' in names and 'jellyfin-backup-20220101000000.zip' in names
+assert all(f'jellyfin-backup-2020010{i}000000.zip' in names for i in [3,4])
+assert len(req('/Backup'))==1
+assert not req(route+'/Retention',False)['KeepThree']
 req(route+'/Disconnect',{})
 assert not req(route)['Connected']
 print('Weekly backup, WebDAV, verification and disconnect OK')

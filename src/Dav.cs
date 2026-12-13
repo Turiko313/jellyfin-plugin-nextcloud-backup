@@ -23,23 +23,24 @@ public record Target(string Server, string Account, string Folder, long FolderId
         string.Concat(Folder.Split('/', StringSplitOptions.RemoveEmptyEntries).Select(x => Uri.EscapeDataString(x) + "/"));
 }
 
-internal sealed record Credentials(Target Target, string Password);
-internal sealed class Dav(Credentials auth, HttpClient http)
+internal sealed record Credentials(Target Target, string Password, bool KeepThree = false);
+internal sealed partial class Dav(Credentials auth, HttpClient http)
 {
     private readonly Target target = auth.Target;
     private async Task<HttpResponseMessage> Send(string method, string uri, CancellationToken ct,
-        HttpContent? body = null, string? destination = null, long size = 0)
+        HttpContent? body = null, string? destination = null, long size = 0, EntityTagHeaderValue? match = null, string depth = "0")
     {
         using var req = new HttpRequestMessage(new HttpMethod(method), uri);
         req.Headers.Authorization = new AuthenticationHeaderValue("Basic",
             Convert.ToBase64String(Encoding.UTF8.GetBytes(target.Account + ":" + auth.Password)));
-        if (method == "PROPFIND") req.Headers.Add("Depth", "0");
+        if (method == "PROPFIND") req.Headers.Add("Depth", depth);
         if (destination != null)
         {
             req.Headers.Add("Destination", destination);
             req.Headers.Add("OC-Total-Length", size.ToString(System.Globalization.CultureInfo.InvariantCulture));
             if (method == "MOVE") req.Headers.Add("Overwrite", "F");
         }
+        if (match != null) req.Headers.IfMatch.Add(match);
         req.Content = body;
         return await http.SendAsync(req, HttpCompletionOption.ResponseHeadersRead, ct);
     }
@@ -92,6 +93,6 @@ internal sealed class Dav(Credentials auth, HttpClient http)
         await using var stream = await remote.Content.ReadAsStreamAsync(ct);
         var copyHash = await SHA256.HashDataAsync(stream, ct);
         if (!hash.SequenceEqual(copyHash)) throw new InvalidDataException();
-        progress.Report(100);
+        progress.Report(94);
     }
 }
