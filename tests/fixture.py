@@ -75,3 +75,12 @@ assert not req(route+'/Retention',False)['KeepThree']
 req(route+'/Disconnect',{})
 assert not req(route)['Connected']
 print('Weekly backup, WebDAV, verification and disconnect OK')
+
+# Disconnect must not change retention or delete any remote or local backup.
+for _ in range(3):
+    status = req(route)
+    assert not status['Connected']
+    assert not status['KeepThree']
+    assert sorted(inventory()) == sorted(names)
+    assert len(req('/Backup')) == 1
+print('Disconnected state and backup inventory stable')
